@@ -45,6 +45,7 @@ end
 -- Saved variables
 ---------------------------------------------------------------------------
 local DEFAULTS = {
+    font = "tnr",           -- "tnr" (Tinos) or "classic"; applied on /reload (/fp font)
     settings = {
         gearMargin     = 10,   -- % AH must beat vendor for weapons/armor
         otherMargin    = 5,    -- % AH must beat vendor for mats & everything else
@@ -165,6 +166,7 @@ ns:On("PLAYER_LOGIN", function()
     FishPartnersCharDB = merge(FishPartnersCharDB or {}, CHAR_DEFAULTS)
     ns.db, ns.cdb = FishPartnersDB, FishPartnersCharDB
     ns.S = ns.db.settings
+    if ns.UI and ns.UI.ApplyFont then ns.UI.ApplyFont() end
     runMigrations()
     for i = 1, #inits do
         local ok, err = pcall(inits[i])

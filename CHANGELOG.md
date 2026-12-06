@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.6] — Times-style font
+- **New look:** all text now uses Tinos, a Times New Roman look-alike with the same letter widths. It is bundled in the `Fonts` folder (SIL Open Font License, see `Fonts/LICENSE-Tinos.txt`).
+- **`/fp font classic`** goes back to the old game fonts, **`/fp font tnr`** returns to Tinos, and `/fp font` shows the current one. Type `/reload` to apply. The choice is saved for all your characters.
+
 ## [2.1.5] — Fix: messages during combat in dungeons
 - **Fix:** the game blocks addon messages at times inside dungeons and raids, especially in combat. The desk used to throw those messages away, so prices shared mid-fight were lost and items ended up with different prices. Now messages wait and go out as soon as the game allows (usually right after combat). `/fp sync` shows how many were held back.
 - **Party board:** members who run Fish & Partners now show the numbers their own desk reports (items, coin + quests, total, g/h), so everyone's board shows the same figures. Your own estimate of their loot is still in the tooltip.

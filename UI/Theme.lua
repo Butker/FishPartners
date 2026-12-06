@@ -5,8 +5,32 @@ local UI = {}
 ns.UI = UI
 local C = ns.C
 
-UI.FONT      = "Fonts\\ARIALN.TTF"
-UI.FONT_HEAD = "Fonts\\FRIZQT__.TTF"
+-- Font sets. "tnr" = Tinos (metric-compatible with Times New Roman), "classic" = the stock game fonts.
+UI.FONTS = {
+    classic = { body = "Fonts\\ARIALN.TTF", head = "Fonts\\FRIZQT__.TTF" },
+    tnr     = { body = "Interface\\AddOns\\FishPartners\\Fonts\\Tinos-Regular.ttf",
+                head = "Interface\\AddOns\\FishPartners\\Fonts\\Tinos-Bold.ttf" },
+}
+UI.FONT      = UI.FONTS.tnr.body
+UI.FONT_HEAD = UI.FONTS.tnr.head
+
+-- A font file the client can't load makes SetFont return false: fall back to classic then.
+local function fontLoads(path)
+    if not (CreateFrame and UIParent) then return true end
+    local ok, res = pcall(function()
+        UI._probe = UI._probe or CreateFrame("Frame", nil, UIParent):CreateFontString(nil, "OVERLAY")
+        return UI._probe:SetFont(path, 12, "")
+    end)
+    return not ok or res ~= false
+end
+
+-- Called once at login (before any widget is built) from the saved choice. Applies on /reload only.
+function UI.ApplyFont(choice)
+    choice = choice or (ns.db and ns.db.font) or "tnr"
+    local set = UI.FONTS[choice] or UI.FONTS.tnr
+    if choice ~= "classic" and not (fontLoads(set.body) and fontLoads(set.head)) then set = UI.FONTS.classic end
+    UI.FONT, UI.FONT_HEAD = set.body, set.head
+end
 
 function UI.Fill(frame, color, alpha, layer)
     local t = frame:CreateTexture(nil, layer or "BACKGROUND")

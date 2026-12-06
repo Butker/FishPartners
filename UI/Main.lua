@@ -372,9 +372,22 @@ COMMANDS = {
             for i = math.max(1, #ns.errors - 2), #ns.errors do P(ns.Color("red", "Error: ") .. ns.errors[i]) end
         end
     end,
+    FONT = function(arg)
+        arg = (arg or ""):lower():gsub("%s+", "")
+        local cur = ns.db.font or "tnr"
+        if arg == "" then
+            ns.Print("Font: |cffffc238" .. cur .. "|r. Use |cffffc238/fp font tnr|r (Times-style Tinos) or |cffffc238/fp font classic|r.")
+        elseif arg == "tnr" or arg == "classic" then
+            ns.db.font = arg
+            ns.Print("Font set to |cffffc238" .. arg .. "|r, /reload to apply.")
+        else
+            ns.Print("Usage: |cffffc238/fp font tnr|r or |cffffc238/fp font classic|r (current: " .. cur .. ").")
+        end
+    end,
     HELP = function()
         ns.Print("Functions: |cffffc238PNL|r intraday P&L, |cffffc238AUM|r net worth, |cffffc238PORT|r portfolio, |cffffc238RPT|r report, |cffffc238GL|r ledger, |cffffc238CMPL|r settings,")
-        ns.Print("|cffffc238START|r / |cffffc238PAUSE|r / |cffffc238STOP|r session, |cffffc238MTM|r mark holdings to market, |cffffc238HUD|r mini window, |cffffc238REPORT|r morning report.")
+        ns.Print("|cffffc238START|r / |cffffc238PAUSE|r / |cffffc238STOP|r session, |cffffc238MTM|r mark holdings to market, |cffffc238HUD|r mini window, |cffffc238REPORT|r morning report,")
+        ns.Print("|cffffc238FONT|r tnr|classic text font (then /reload).")
     end,
 }
 COMMANDS.SETTINGS, COMMANDS.CFG, COMMANDS.WEALTH, COMMANDS.LEDGER, COMMANDS.PORTFOLIO = COMMANDS.CMPL, COMMANDS.CMPL, COMMANDS.AUM, COMMANDS.GL, COMMANDS.PORT
@@ -453,6 +466,8 @@ ns:OnInit(function()
     BuildMinimap()
     SLASH_FISHPARTNERS1 = "/fp"
     SlashCmdList.FISHPARTNERS = function(msg)
+        local fontArg = (msg or ""):match("^%s*[Ff][Oo][Nn][Tt]%f[%s%z](.*)$") or ((msg or ""):match("^%s*[Ff][Oo][Nn][Tt]%s*$") and "")
+        if fontArg then COMMANDS.FONT(fontArg) return end
         msg = (msg or ""):upper():gsub("%s+", "")
         if msg == "" then ns:Toggle() return end
         local fn = COMMANDS[msg]

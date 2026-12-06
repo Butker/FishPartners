@@ -22,6 +22,7 @@ Auctionator is optional but recommended. Without it everything is valued at vend
 
 ## Open it
 - `/fp`, or left-click the fish on the minimap.
+- `/fp font tnr` (default, Times-style Tinos) or `/fp font classic` (old game fonts) switches the text font for all characters. Then type `/reload`.
 - Right-click the minimap fish to start or pause a session.
 - Type functions in the `FPWM>` command line at the bottom: `PNL`, `AUM`, `GL`, `CMPL`, `START`, `PAUSE`, `STOP`, `MTM`, `HELP`.
 
