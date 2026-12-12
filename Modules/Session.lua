@@ -40,11 +40,13 @@ function S:Elapsed()
     local s = sess()
     if not s then return 0 end
     local e = s.elapsed or 0
-    if s.active and not s.paused then e = e + (time() - s.resumed) end
+    if s.active and not s.paused and not s.waiting then e = e + (time() - s.resumed) end
     return e
 end
 
-function S:Start()
+-- opts.waitForCombat: the session opens now (loot and coin count), but the clock
+-- starts at the first combat entry. Used by the instance Opening Bell.
+function S:Start(opts)
     local s = sess()
     if s and s.active then
         if s.paused then self:TogglePause() end
@@ -54,6 +56,9 @@ function S:Start()
         active = true, paused = false, started = time(), resumed = time(), elapsed = 0,
         coin = 0, quest = 0, items = {}, tape = {}, curve = {}, lastCurve = 0, lootCount = 0,
     }
+    if opts and opts.waitForCombat and not (UnitAffectingCombat and UnitAffectingCombat("player")) then
+        ns.cdb.session.waiting = true
+    end
     ns.Print("Session opened. The market is |cff4af6c3OPEN|r. Happy hunting.")
     ns:Fire("SESSION_UPDATE")
 end
@@ -103,6 +108,11 @@ end
 function S:Stop()
     local s = sess()
     if not (s and s.active) then ns.Print("No open session.") return end
+    if s.waiting and not next(s.items) and (s.coin or 0) == 0 and (s.quest or 0) == 0 then
+        self:Discard()
+        ns.Print("Session closed before the first pull with nothing looted. Nothing was booked.")
+        return
+    end
     local st = self:Stats()
     local best, bestV
     for link, it in pairs(s.items) do
@@ -121,6 +131,15 @@ function S:Stop()
         st.gph and ns.MoneyShort(st.gph) or "--"))
     ns:Fire("SESSION_UPDATE")
 end
+
+ns:On("PLAYER_REGEN_DISABLED", function()
+    local s = sess()
+    if s and s.active and s.waiting and not s.paused then
+        s.waiting = nil
+        s.resumed, s.clockStart = time(), time()
+        ns:Fire("SESSION_UPDATE")
+    end
+end)
 
 function S:Discard()
     ns.cdb.session = nil
@@ -240,7 +259,7 @@ ns:OnInit(function()
     local s = sess()
     -- crash or disconnect (no logout event): stop the clock at the last heartbeat
     if s and s.active and not s.paused and not s.autoPaused and s.beat then
-        if s.beat > (s.resumed or s.beat) then s.elapsed = (s.elapsed or 0) + (s.beat - s.resumed) end
+        if not s.waiting and s.beat > (s.resumed or s.beat) then s.elapsed = (s.elapsed or 0) + (s.beat - s.resumed) end
         s.paused = true
         s.autoPaused = s.beat
     end
@@ -282,8 +301,10 @@ ns:On("PLAYER_FLAGS_CHANGED", function(unit)
     local s = sess()
     if not (s and s.active) then return end
     if UnitIsAFK("player") and not s.paused then
-        local run = time() - (s.resumed or time())
-        s.elapsed = (s.elapsed or 0) + math.max(0, run - math.min(AFK_IDLE, run))
+        if not s.waiting then
+            local run = time() - (s.resumed or time())
+            s.elapsed = (s.elapsed or 0) + math.max(0, run - math.min(AFK_IDLE, run))
+        end
         s.paused, s.afkPaused = true, true
         ns.Print("Trading |cffffc238HALTED|r: you're AFK. The session resumes when you're back.")
         ns:Fire("SESSION_UPDATE")
