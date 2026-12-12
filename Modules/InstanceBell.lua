@@ -74,7 +74,7 @@ function B:Ask(zone)
         dlg.title:SetText("New market: " .. zone)
         dlg.body:SetText("Our analysts see opportunity in " .. zone .. ". Shall we open a trading session and start booking every coin and drop?")
         dlg.stats:SetText(ns.Color("dim", "No open positions. You are currently flat."))
-        setButton(dlg.b1, "OPEN SESSION", "go", "Start a new session now", function() ns.Session:Start() end)
+        setButton(dlg.b1, "OPEN SESSION", "go", "Start a new session now", function() ns.Session:Start({ waitForCombat = true }) end)
         setButton(dlg.b2, "STAY FLAT", "default", "Don't track this run")
         setButton(dlg.b3, nil)
     else
@@ -86,7 +86,7 @@ function B:Ask(zone)
         dlg.stats:SetText(format("%s on the clock   ·   P&L %s   ·   %s/h", ns.Duration(st.elapsed or 0), ns.PnL(st.total or 0),
             st.gph and ns.MoneyShort(st.gph) or "--"))
         setButton(dlg.b1, "BOOK & OPEN NEW", "go", "Book the current session to your archive and start a new one",
-            function() ns.Session:Stop(); ns.Session:Start() end)
+            function() ns.Session:Stop(); ns.Session:Start({ waitForCombat = true }) end)
         if st.paused then
             setButton(dlg.b2, "RESUME CURRENT", "default", "Keep the current session and resume trading",
                 function() ns.Session:TogglePause() end)

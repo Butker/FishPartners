@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] — Bell-opened sessions start the clock at the first pull
+- A session opened from the instance Opening Bell (OPEN SESSION or the restart button) now tracks loot and coin at once, but its clock (elapsed and gold/hr) starts at your first combat entry. It shows 0:00 until then. If you are already in combat, the clock starts at once.
+- Pausing keeps the session waiting; combat while paused is ignored. /reload and AFK keep it waiting.
+- Stopping before the first pull books the session if it has loot or coin, and discards it otherwise.
+- Manual START and `/fp` are unchanged.
+
 ## [2.1.5] — Fix: messages during combat in dungeons
 - **Fix:** the game blocks addon messages at times inside dungeons and raids, especially in combat. The desk used to throw those messages away, so prices shared mid-fight were lost and items ended up with different prices. Now messages wait and go out as soon as the game allows (usually right after combat). `/fp sync` shows how many were held back.
 - **Party board:** members who run Fish & Partners now show the numbers their own desk reports (items, coin + quests, total, g/h), so everyone's board shows the same figures. Your own estimate of their loot is still in the tooltip.
