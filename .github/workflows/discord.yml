@@ -1,5 +1,5 @@
-# Posts "Fish & Partners X.Y.Z is live" with the changelog to Discord whenever a
-# push to main changes the version in FishPartners.toc.
+# Posts to Discord on every push to main ("X preview is live (Beta channel)", one line per merge)
+# and on every push to Production ("X is live", stable), when the TOC version changed there.
 #
 # Setup (once): add a repository secret named DISCORD_WEBHOOK containing your
 # Discord channel's webhook URL (Settings -> Secrets and variables -> Actions).
@@ -8,8 +8,7 @@ name: Discord announcement
 
 on:
   push:
-    branches: [main]
-    paths: [FishPartners.toc]
+    branches: [main, Production]
   workflow_dispatch:
 
 jobs:
@@ -26,7 +25,7 @@ jobs:
           NEW=$(grep -m1 '^## Version:' FishPartners.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
           OLD=$(git show HEAD~1:FishPartners.toc 2>/dev/null | grep -m1 '^## Version:' | sed 's/^## Version:[[:space:]]*//' | tr -d '\r' || true)
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$NEW" != "$OLD" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_name }}" = "main" ] || [ "$NEW" != "$OLD" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -39,6 +38,8 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           VERSION: ${{ steps.ver.outputs.new }}
           REPO: ${{ github.repository }}
+          CHANNEL: ${{ github.ref_name == 'main' && 'preview' || 'stable' }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "::notice::DISCORD_WEBHOOK secret is not set, skipping the announcement."
@@ -49,6 +50,9 @@ jobs:
 
           version = os.environ["VERSION"]
           repo = os.environ["REPO"]
+          preview = os.environ.get("CHANNEL") == "preview"
+          title = (f"📈 Fish & Partners {version} preview is live (Beta channel)" if preview
+                   else f"📈 Fish & Partners {version} is live")
 
           # This version's section from CHANGELOG.md
           notes, on = [], False
@@ -70,13 +74,14 @@ jobs:
           payload = {
               "username": "Vikram",
               "embeds": [{
-                  "title": f"📈 Fish & Partners {version} is live",
+                  "title": title,
                   "url": f"https://github.com/{repo}",
                   "description": text,
                   "color": 0xFB8B1E,
                   "fields": [{
                       "name": "How to update",
-                      "value": f"Run **Update-FishPartners** (or just log in to Windows if auto-update is on).\n"
+                      "value": (f"Beta channel only: run **Update-FishPartners /beta**.\n" if preview else "") +
+                               f"Run **Update-FishPartners** (or just log in to Windows if auto-update is on).\n"
                                f"New here? [Download the updater]({updater})",
                   }],
                   "footer": {"text": "Fish & Partners Wealth Management · past loot is not indicative of future loot"},

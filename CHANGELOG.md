@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0] — Update channels: Stable and Beta
+- **Two channels.** The updater installs from GitHub Releases. **Stable** (default) gets only stable releases. **Beta** also gets previews. Choose with `/stable` or `/beta` (saved), or answer the one-time question on first run.
+- Every PR merged into `main` publishes a preview (`vX.Y.Z-preview.N`, a GitHub pre-release). A PR from `main` into `Production` publishes the stable `vX.Y.Z`.
+- Versions like `2.3.0-preview.5` rank above `2.2.0` and below `2.3.0`.
+- The updater no longer reads `main` directly. With no release or a rate-limited API it says so and changes nothing.
+- Discord announces previews as "preview (Beta channel)".
+
 ## [2.2.0] — Bell-opened sessions start the clock at the first pull
 - A session opened from the instance Opening Bell (OPEN SESSION or the restart button) now tracks loot and coin at once, but its clock (elapsed and gold/hr) starts at your first combat entry. It shows 0:00 until then. If you are already in combat, the clock starts at once.
 - Pausing keeps the session waiting; combat while paused is ignored. /reload and AFK keep it waiting.

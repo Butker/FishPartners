@@ -333,6 +333,7 @@ COMMANDS = {
             ns.Print("You have " .. ns.VERSION .. ". No newer version seen from guild or group mates yet.")
         end
         ns.Print("Updater (download once, then double-click): " .. ns.Color("amber", U and U.UPDATER_URL or ""))
+        ns.Print("Channel: run the updater with " .. ns.Color("amber", "/beta") .. " for previews or " .. ns.Color("amber", "/stable") .. " for stable releases only (default).")
         ns.Print("Project page: " .. ns.Color("amber", U and U.REPO_URL or ""))
     end,
     PARTYDEBUG = function()

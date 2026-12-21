@@ -6,7 +6,10 @@ A Bloomberg-terminal-style gold analytics addon for World of Warcraft: Forever.
 1. Download **[Update-FishPartners.bat](https://github.com/Butker/FishPartners/raw/main/tools/Update-FishPartners.bat)** once, and keep it somewhere permanent (for example in Documents).
 2. Double-click it. It finds your WoW Forever folder (or asks you once), downloads the newest version from GitHub and installs it. Your settings and data are never touched.
 3. The first time, it asks whether to check for updates **automatically at every Windows login**. Say yes and you never have to think about it again.
-4. Run it any time to update. If the game is open, type `/reload` afterwards.
+4. **Channels:** *Stable* (default) installs only stable releases. *Beta* also installs previews. The channel is chosen in the updater, not in game: it asks once on first run, or switch any time by running `Update-FishPartners.bat /beta` or `Update-FishPartners.bat /stable` from a Command Prompt (or add the flag to its shortcut). The choice is saved as `channel` in `%APPDATA%\FishPartners\updater.json` and also used by the login auto-update. `/fp update` in game shows the same flags.
+5. Run it any time to update. If the game is open, type `/reload` afterwards.
+
+**Release rule:** every PR merged into `main` publishes a GitHub pre-release `vX.Y.Z-preview.N` (Beta only). A PR from `main` into the `Production` branch publishes the stable release `vX.Y.Z` (Stable and Beta). `Production` takes PRs from `main` only (branch protection, a repo setting). The stable PR must carry the intended plain version in the TOC.
 
 If Windows SmartScreen warns about the file, click **More info → Run anyway** (it's a plain script; you can open it in Notepad to read it).
 

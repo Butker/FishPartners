@@ -11,21 +11,33 @@ local PREFIX = "FPWM1"
 U.REPO_URL = "https://github.com/Butker/FishPartners"
 U.UPDATER_URL = "https://github.com/Butker/FishPartners/raw/main/tools/Update-FishPartners.bat"
 
+-- "2.3.0-preview.5" -> numbers {2,3,0}, pre = 5. Suffix -preview/-beta/-rc ranks below the plain version.
 local function parts(v)
+    v = tostring(v or "")
+    local base, pre = v, nil
+    local i, j, n = v:find("%-%a+%.?(%d*)")
+    if i then
+        base = v:sub(1, i - 1)
+        pre = tonumber(n) or 0
+    end
     local out = {}
-    for n in tostring(v or ""):gmatch("%d+") do out[#out + 1] = tonumber(n) end
-    return out
+    for d in base:gmatch("%d+") do out[#out + 1] = tonumber(d) end
+    return out, pre
 end
 
 -- -1 if a < b, 0 if equal, 1 if a > b (nil if either isn't a version)
 function U.Compare(a, b)
-    local pa, pb = parts(a), parts(b)
+    local pa, prea = parts(a)
+    local pb, preb = parts(b)
     if #pa == 0 or #pb == 0 then return nil end
     for i = 1, math.max(#pa, #pb) do
         local x, y = pa[i] or 0, pb[i] or 0
         if x ~= y then return x < y and -1 or 1 end
     end
-    return 0
+    if prea == preb then return 0 end
+    if prea == nil then return 1 end
+    if preb == nil then return -1 end
+    return prea < preb and -1 or 1
 end
 
 local function say(chan, target)
