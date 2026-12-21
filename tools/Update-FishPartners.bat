@@ -15,14 +15,17 @@ exit /b %FP_EXIT%
 # Your settings and data (WTF folder) are never touched.
 #   /silent   no window output, no questions (used by the auto-update shortcut)
 #   /force    reinstall even if you're already up to date
+#   /stable   only install stable releases (default, saved)
+#   /beta     also install previews (saved)
 # ---------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'
 $Repo   = 'Butker/FishPartners'
-$Branch = 'main'
 $Addon  = 'FishPartners'
 $Silent = ($env:FP_ARGS -match '/silent')
 $Force  = ($env:FP_ARGS -match '/force')
+$ArgChannel = $null
+if ($env:FP_ARGS -match '/beta') { $ArgChannel = 'beta' } elseif ($env:FP_ARGS -match '/stable') { $ArgChannel = 'stable' }
 $ConfigDir  = Join-Path $env:APPDATA 'FishPartners'
 $ConfigFile = Join-Path $ConfigDir 'updater.json'
 
@@ -44,7 +47,7 @@ function Load-Config {
     if (Test-Path -LiteralPath $ConfigFile) {
         try { return (Get-Content -LiteralPath $ConfigFile -Raw | ConvertFrom-Json) } catch { }
     }
-    return [pscustomobject]@{ wowRoot = $null; autostartAsked = $false }
+    return [pscustomobject]@{ wowRoot = $null; autostartAsked = $false; channel = $null }
 }
 
 function Save-Config($cfg) {
@@ -110,16 +113,48 @@ function Pick-WowRoot {
 }
 
 function Get-TocVersion([string]$text) {
-    if ($text -match '(?m)^##\s*Version:\s*([0-9][0-9\.]*)') { return $Matches[1].Trim('.') }
+    if ($text -match '(?m)^##\s*Version:\s*([0-9][0-9\.]*(-[A-Za-z]+\.?[0-9]*)?)') { return $Matches[1].Trim('.') }
     return $null
 }
 
+# '2.3.0-preview.5' -> @{ Base = '2.3.0'; Pre = 5 }; plain versions have Pre = $null
+function Split-Version([string]$v) {
+    $base = $v; $pre = $null
+    if ($v -match '^([0-9][0-9\.]*)-[A-Za-z]+\.?([0-9]*)$') {
+        $base = $Matches[1].Trim('.')
+        $pre = $(if ($Matches[2]) { [int]$Matches[2] } else { 0 })
+    }
+    return @{ Base = $base; Pre = $pre }
+}
+
+# A preview is older than the same plain version; a higher preview number is newer.
 function Compare-Versions([string]$a, [string]$b) {
+    $sa = Split-Version $a; $sb = Split-Version $b
     try {
-        $va = [version]($a + $(if ($a -notmatch '\.') { '.0' } else { '' }))
-        $vb = [version]($b + $(if ($b -notmatch '\.') { '.0' } else { '' }))
-        return $va.CompareTo($vb)
-    } catch { return [string]::Compare($a, $b) }
+        $va = [version]($sa.Base + $(if ($sa.Base -notmatch '\.') { '.0' } else { '' }))
+        $vb = [version]($sb.Base + $(if ($sb.Base -notmatch '\.') { '.0' } else { '' }))
+        $c = $va.CompareTo($vb)
+    } catch { $c = [string]::Compare($sa.Base, $sb.Base) }
+    if ($c -ne 0) { return $c }
+    if ($sa.Pre -eq $sb.Pre) { return 0 }
+    if ($null -eq $sa.Pre) { return 1 }
+    if ($null -eq $sb.Pre) { return -1 }
+    return $(if ($sa.Pre -lt $sb.Pre) { -1 } else { 1 })
+}
+
+# Picks the release to install from the GitHub /releases list.
+# stable: first non-draft, non-prerelease. beta: newest non-draft by version. $null if none.
+function Select-Release($releases, [string]$channel) {
+    $best = $null; $bestVer = $null
+    foreach ($r in @($releases)) {
+        if ($r.draft) { continue }
+        if ($channel -ne 'beta' -and $r.prerelease) { continue }
+        if (-not ($r.assets | Where-Object { $_.name -like '*.zip' })) { continue }
+        $v = ([string]$r.tag_name).TrimStart('v')
+        if ($channel -ne 'beta') { return $r }
+        if ($null -eq $best -or (Compare-Versions $v $bestVer) -gt 0) { $best = $r; $bestVer = $v }
+    }
+    return $best
 }
 
 function Get-ChangelogSection([string]$file, [string]$version) {
@@ -150,6 +185,18 @@ function Install-Autostart {
 # ---------------------------------------------------------------------------
 Show-Header
 $cfg = Load-Config
+if (-not $cfg.PSObject.Properties['channel']) { $cfg | Add-Member -NotePropertyName channel -NotePropertyValue $null }
+# Channel: flag wins and is saved; else saved value; else ask once (interactive); default stable
+if ($ArgChannel) { $cfg.channel = $ArgChannel }
+elseif ($cfg.channel -notin @('stable', 'beta')) {
+    if (-not $Silent) {
+        $a = Read-Host 'Which updates do you want? [S]table (default) or [B]eta (previews too)'
+        $cfg.channel = $(if ($a -match '^(b|beta)$') { 'beta' } else { 'stable' })
+    }
+}
+$channel = $(if ($cfg.channel -eq 'beta') { 'beta' } else { 'stable' })
+if ($ArgChannel -or -not $Silent) { Save-Config $cfg }
+Say ('Channel        ' + $channel)
 $tmp = $null
 try {
     # 1) Where is WoW: Forever?
@@ -170,9 +217,15 @@ try {
     $localVer = $null
     if (Test-Path -LiteralPath $localToc) { $localVer = Get-TocVersion (Get-Content -LiteralPath $localToc -Raw) }
     $stamp = [DateTime]::UtcNow.Ticks
-    $rawUrl = "https://raw.githubusercontent.com/$Repo/$Branch/$Addon.toc?nocache=$stamp"
-    $remoteVer = Get-TocVersion ((Invoke-WebRequest -Uri $rawUrl -UseBasicParsing).Content)
-    if (-not $remoteVer) { throw 'Could not read the latest version from GitHub.' }
+    try {
+        $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=30" -UseBasicParsing -Headers @{ 'User-Agent' = 'FishPartners-Updater'; 'Accept' = 'application/vnd.github+json' }
+    } catch {
+        throw ('Could not read the release list from GitHub (' + $_.Exception.Message + '). It may be rate-limited; try again later. Nothing was changed.')
+    }
+    $release = Select-Release $releases $channel
+    if (-not $release) { throw ('No ' + $channel + ' release found on GitHub yet. Nothing was changed.') }
+    $asset = $release.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
+    $remoteVer = ([string]$release.tag_name).TrimStart('v')
     Say ('Installed      ' + $(if ($localVer) { $localVer } else { 'not installed' }))
     Say ('Latest         ' + $remoteVer)
     Say ''
@@ -185,7 +238,7 @@ try {
         $tmp = Join-Path $env:TEMP ('FishPartners-update-' + $stamp)
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
         $zip = Join-Path $tmp 'addon.zip'
-        Invoke-WebRequest -Uri "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing
         $unz = Join-Path $tmp 'unz'
         Expand-Archive -LiteralPath $zip -DestinationPath $unz -Force
         $tocFile = Get-ChildItem -LiteralPath $unz -Recurse -Filter ($Addon + '.toc') | Select-Object -First 1
